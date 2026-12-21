@@ -11,6 +11,7 @@ When you run the command, it prints the directory in the terminal window and als
 
 - **Git-Aware:** Automatically detects and parses your `.gitignore` file, hiding matched entries by default.
 - **Hidden File Filtering:** Respects OS-level hidden files — `FILE_ATTRIBUTE_HIDDEN` on Windows, dotfiles on Unix.
+- **Folders First:** Directories are listed before files by default, with each group sorted alphabetically regardless of capitalization. Use `-m` to sort everything together.
 - **Auto-Copy:** Automatically copies the generated tree to your clipboard for easy pasting into docs or LLM prompts.
 - **Empty Directory Suppression:** Directories with no visible children are omitted entirely from the output.
 
@@ -29,12 +30,29 @@ pip install pathspec pyperclip
 The simplest way to use this is to set up global usage. (See instructions below) Then just open a terminal in the folder you want to view and run `gtree`.
 
 ```
-PS C:\Users\John\g-tree> gtree
-C:\Users\John\g-tree
-├── .cursorindexingignore
-├── .gitignore
-├── gtree.py
-└── readme.md
+PS C:\Users\John\MyWebsite> gtree
+C:\Users\John\MyWebsite
+├── images/
+│   └── logo.png
+├── scripts/
+│   └── main.js
+├── index.html
+├── README.md
+└── styles.css
+```
+
+To list folders and files together alphabetically, use `gtree -m` or `gtree --mixed`.
+
+```
+PS C:\Users\John\MyWebsite> gtree -m
+C:\Users\John\MyWebsite
+├── images/
+│   └── logo.png
+├── index.html
+├── README.md
+├── scripts/
+│   └── main.js
+└── styles.css
 ```
 
 ### Occasional usage
@@ -90,7 +108,7 @@ To run `gtree` from any folder without typing the full path, add it to your Powe
   <tbody>
     <tr>
       <td nowrap="nowrap">[No flag]</td>
-      <td>Shows the folder contents, but respects <code>.gitignore</code> file and doesn't print OS-hidden files.</td>
+      <td>Lists folders first, followed by files. Respects <code>.gitignore</code> rules and hides OS-hidden files.</td>
     </tr>
     <tr>
       <td nowrap="nowrap"><code>-ng</code>, <code>--no-gitignore</code></td>
@@ -103,6 +121,10 @@ To run `gtree` from any folder without typing the full path, add it to your Powe
     <tr>
       <td nowrap="nowrap"><strong>Special Flags</strong></td>
       <td></td>
+    </tr>
+    <tr>
+      <td nowrap="nowrap"><code>-m</code>, <code>--mixed</code></td>
+      <td>Sorts files and folders together alphabetically, ignoring capitalization.</td>
     </tr>
     <tr>
       <td nowrap="nowrap"><code>-nc</code>, <code>--no-copy</code></td>
@@ -122,3 +144,5 @@ To run `gtree` from any folder without typing the full path, add it to your Powe
 | `gtree`                            | Yes                    | Yes                       |
 | `gtree -ng` `gtree --no-gitignore` | No                     | Yes                       |
 | `gtree -a` `gtree --all`           | No                     | No                        |
+
+The `-m` flag can be combined with any of the commands above. It only changes the order in which files and folders are displayed.
