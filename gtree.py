@@ -29,68 +29,74 @@ def is_os_hidden(filepath):
         return os.path.basename(filepath).startswith('.')
 
 
-def build_tree_string(dir_path, prefix="", spec=None, root_dir=None, show_all=False, mixed=False):
-    if root_dir is None:
-        root_dir = os.path.abspath(dir_path)
-        header = f"{root_dir}\n"
-    else:
-        header = ""
+def build_tree_string(dir_path, prefix="", spec=None, root_dir=None, show_all=False, mixed=False, hide_empty=False):
+    root_dir = os.path.abspath(dir_path) if root_dir is None else root_dir
+
+    def sort_key(entry):
+        name, is_dir, _ = entry
+        files_last = not mixed and not is_dir
+        return (files_last, name.casefold(), name)
+
+    def read_entries(dir_path, raw_items):
+        entries = []
+        for name in raw_items:
+            if name.startswith('$'):
+                continue
+            full = os.path.join(dir_path, name)
+            if not show_all and is_os_hidden(full):
+                continue
+            is_dir = os.path.isdir(full)
+            if spec:
+                rel = os.path.relpath(full, root_dir)
+                match_path = rel + '/' if is_dir else rel
+                if spec.match_file(match_path):
+                    continue
+            children = None
+            if is_dir:
+                try:
+                    children = os.listdir(full)
+                except PermissionError:
+                    continue
+                # Check before filtering so ignored or hidden items still count.
+                if hide_empty and not children:
+                    continue
+            entries.append((name, is_dir, children))
+
+        entries.sort(key=sort_key)
+        return entries
+
+    lines = []
+
+    def render_folder(path, label, prefix, raw_items):
+        entries = read_entries(path, raw_items)
+        marker = " ..." if raw_items and not entries else ""
+        lines.append(f"{label}{marker}\n")
+        for i, (name, is_dir, children) in enumerate(entries):
+            is_last = i == len(entries) - 1
+            connector = "└── " if is_last else "├── "
+            item = f"{prefix}{connector}{name}"
+            if is_dir:
+                child_prefix = prefix + ("    " if is_last else "│   ")
+                render_folder(os.path.join(path, name), item + "/", child_prefix, children)
+            else:
+                lines.append(f"{item}\n")
 
     try:
         raw_items = os.listdir(dir_path)
     except PermissionError:
         return ""
-
-    entries = []
-    for name in raw_items:
-        if name.startswith('$'):
-            continue
-        full = os.path.join(dir_path, name)
-        if not show_all and is_os_hidden(full):
-            continue
-        is_dir = os.path.isdir(full)
-        if spec:
-            rel = os.path.relpath(full, root_dir)
-            match_path = rel + '/' if is_dir else rel
-            if spec.match_file(match_path):
-                continue
-        entries.append((name, is_dir))
-
-    def sort_key(entry):
-        name, is_dir = entry
-        files_last = not mixed and not is_dir
-        return (files_last, name.casefold(), name)
-
-    entries.sort(key=sort_key)
-
-    # For directories, recurse first and skip those that produce no output
-    lines = []
-    for i, (name, is_dir) in enumerate(entries):
-        full = os.path.join(dir_path, name)
-        is_last = (i == len(entries) - 1)
-        connector = "└── " if is_last else "├── "
-        new_prefix = prefix + ("    " if is_last else "│   ")
-
-        if is_dir:
-            subtree = build_tree_string(full, new_prefix, spec, root_dir, show_all, mixed)
-            if subtree:
-                lines.append(f"{prefix}{connector}{name}/\n{subtree}")
-        else:
-            lines.append(f"{prefix}{connector}{name}\n")
-
-    if not lines:
-        return ""
-
-    return header + "".join(lines)
+    render_folder(dir_path, root_dir, prefix, raw_items)
+    return "".join(lines)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        usage="gtree.py [-ng] [-a] [-m] [-nc] [-h] [path]",
+        usage="gtree.py [-ng] [-a] [-e] [-m] [-nc] [-h] [path]",
         description=(
             "A git-aware directory tree generator.\n\n"
             "With no flags, gtree hides OS-hidden files and .gitignore-excluded files.\n"
-            "Folders come first by default. Names are sorted alphabetically, ignoring case."
+            "Folders come first by default. Names are sorted alphabetically, ignoring case.\n"
+            "Empty folders are shown by default. A trailing ... means all contents were filtered out."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         add_help=False,
@@ -111,6 +117,12 @@ if __name__ == "__main__":
         dest="show_all",
         action="store_true",
         help="Include everything, including OS-hidden and .gitignore-excluded files",
+    )
+    visibility_group.add_argument(
+        "-e",
+        "--hide-empty",
+        action="store_true",
+        help="Hide only folders that contain no files or subfolders, even before filtering",
     )
 
     general_group = parser.add_argument_group("General options")
@@ -146,6 +158,7 @@ if __name__ == "__main__":
         spec=gitignore_spec,
         show_all=args.show_all,
         mixed=args.mixed,
+        hide_empty=args.hide_empty,
     )
 
     print(tree_output)
