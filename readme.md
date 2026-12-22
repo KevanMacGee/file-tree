@@ -17,7 +17,7 @@ When you run the command, it prints the directory in the terminal window and als
 
 ## Getting Started
 
-Download gtree.py from the releases page [here](https://github.com/KevanMacGee/file-tree/releases/download/1.0.0/gtree.py).
+Download gtree.py from the releases page [here](https://github.com/KevanMacGee/file-tree/releases/latest/download/gtree.py).
 
 You will need the `pathspec` and `pyperclip` libraries installed before you use the tool:
 
